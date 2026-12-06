@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Colorwheel</title>
+<meta name="description" content="Find colors that go together – an interactive color wheel for picking outfits.">
+<meta name="theme-color" content="#E6E6E6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Colorwheel">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #E6E6E6;
+    --card: #F0F0F0;
+    --line: #D2D2D2;
+    --text: #1D1D1F;
+    --muted: #6E6E73;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .app {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 32px);
+  }
+  header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+  h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+  .info-btn {
+    border: 0; background: none; color: var(--muted); font-size: 14px; padding: 6px 0; cursor: pointer;
+  }
+
+  /* Wheel */
+  .wheel-wrap { position: relative; width: min(88vw, 360px); margin: 4px auto 0; }
+  .wheel-wrap svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .seg { cursor: pointer; stroke: var(--bg); stroke-width: 1.2; transition: opacity .15s; }
+  .seg:active { opacity: .8; }
+  .seg:focus { outline: none; }
+  .seg:focus-visible { stroke: var(--text); stroke-width: 2; }
+  .marker { stroke: #fff; stroke-width: 2.4; pointer-events: none; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.35)); }
+  .marker.base { stroke-width: 3.2; }
+  .links { fill: none; stroke: #fff; stroke-width: 1.6; stroke-opacity: .9; pointer-events: none; }
+  .center-text { font-size: 9px; fill: var(--muted); text-anchor: middle; pointer-events: none; }
+
+  .current { text-align: center; margin: 10px 0 4px; min-height: 46px; }
+  .current .name { font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+  .current .hex { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+  .hint { text-align: center; color: var(--muted); font-size: 15px; margin-top: 12px; }
+
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-top: 14px;
+  }
+  .hidden { display: none !important; }
+
+  /* Sliders */
+  .slider { margin: 4px 0 12px; }
+  .slider:last-child { margin-bottom: 2px; }
+  .slider label { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .slider label b { color: var(--text); font-weight: 600; }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 30px; border-radius: 15px; margin: 0;
+    background: #ccc; outline: none; cursor: pointer;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 30px; height: 30px; border-radius: 50%;
+    background: transparent; border: 4px solid #fff;
+    box-shadow: 0 1px 4px rgba(0,0,0,.35), inset 0 0 0 1px rgba(0,0,0,.15);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: transparent; border: 4px solid #fff;
+    box-shadow: 0 1px 4px rgba(0,0,0,.35);
+  }
+  input[type=range]:focus-visible { box-shadow: 0 0 0 2px var(--text); }
+
+  /* Harmony chips */
+  .section-title { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 22px 0 8px; }
+  .chips {
+    display: flex; gap: 8px; overflow-x: auto; padding: 2px 16px 6px; margin: 0 -16px;
+    scrollbar-width: none; scroll-snap-type: x proximity;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: none; scroll-snap-align: start;
+    border: 1px solid var(--line); background: var(--card); color: var(--text);
+    border-radius: 999px; padding: 9px 15px; font-size: 14px; font-weight: 500; cursor: pointer;
+    font-family: inherit;
+  }
+  .chip[aria-pressed=true] { background: var(--text); color: #fff; border-color: var(--text); }
+
+  .desc { font-size: 15px; margin: 0 0 12px; }
+  .bar { display: flex; height: 40px; border-radius: 12px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); }
+  .bar div { height: 100%; }
+  .bar-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .bar-legend span::before {
+    content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+    background: var(--c); margin-right: 5px; vertical-align: -1px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12);
+  }
+
+  /* Suggestion rows */
+  .rows { margin-top: 4px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .sw {
+    border: 0; padding: 0; cursor: pointer; flex: none;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.1);
+  }
+  .sw.main { width: 52px; height: 52px; border-radius: 14px; }
+  .sw.var { width: 30px; height: 30px; border-radius: 9px; }
+  .meta { flex: 1; min-width: 0; }
+  .meta .name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .sub { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; color: var(--muted); background: var(--bg); border-radius: 6px; padding: 1px 6px; margin-left: 4px; vertical-align: 1px; }
+  .vars { display: flex; gap: 6px; }
+  .adjust {
+    border: 1px solid var(--line); background: transparent; color: var(--text);
+    border-radius: 10px; padding: 6px 10px; font-size: 13px; cursor: pointer; font-family: inherit;
+  }
+  .adjust[aria-expanded=true] { background: var(--text); color: #fff; border-color: var(--text); }
+  .editor { padding: 4px 0 12px; }
+  .reset { border: 0; background: none; color: var(--muted); font-size: 13px; padding: 4px 0; cursor: pointer; text-decoration: underline; font-family: inherit; }
+
+  /* Neutrals */
+  .neutrals { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+  .neutral { text-align: center; font-size: 12px; }
+  .neutral div { height: 48px; border-radius: 12px; margin-bottom: 5px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.1); }
+  .neutral small { display: block; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .note { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+
+  /* Tip modal */
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; justify-content: center;
+    padding: 16px; padding-bottom: calc(env(safe-area-inset-bottom) + 16px); z-index: 10;
+  }
+  .modal .sheet { background: #F7F7F7; border-radius: 22px; padding: 22px 20px 18px; max-width: 480px; width: 100%; }
+  .modal h2 { margin: 0 0 8px; font-size: 19px; }
+  .modal ul { margin: 0 0 16px; padding-left: 20px; font-size: 15px; }
+  .modal li { margin-bottom: 6px; }
+  .primary {
+    width: 100%; border: 0; border-radius: 14px; padding: 14px; font-size: 16px; font-weight: 600;
+    background: var(--text); color: #fff; cursor: pointer; font-family: inherit;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Colorwheel</h1>
+    <button class="info-btn" id="showTip" type="button">Matching tips</button>
+  </header>
+
+  <div class="wheel-wrap">
+    <svg id="wheel" viewBox="-100 -100 200 200" role="group" aria-label="Color wheel"></svg>
+  </div>
+
+  <div class="current" id="current" aria-live="polite"></div>
+  <p class="hint" id="hint">Tap a color on the wheel to start.</p>
+
+  <div id="controls" class="hidden">
+    <div class="card">
+      <div class="slider">
+        <label for="hue">Hue <b id="hueVal"></b></label>
+        <input type="range" id="hue" min="0" max="359" step="1">
+      </div>
+      <div class="slider">
+        <label for="light">Light ↔ Dark <b id="lightVal"></b></label>
+        <input type="range" id="light" min="8" max="94" step="1">
+      </div>
+      <div class="slider">
+        <label for="sat">Muted ↔ Vivid <b id="satVal"></b></label>
+        <input type="range" id="sat" min="0" max="100" step="1">
+      </div>
+    </div>
+
+    <div class="section-title">Color scheme</div>
+    <div class="chips" id="chips" role="toolbar" aria-label="Color schemes"></div>
+
+    <div class="card">
+      <p class="desc" id="desc"></p>
+      <div class="bar" id="bar"></div>
+      <div class="bar-legend" id="legend"></div>
+    </div>
+
+    <div class="card">
+      <div class="rows" id="rows"></div>
+    </div>
+
+    <div class="section-title">Neutrals that work</div>
+    <div class="card">
+      <p class="note" id="neutralNote"></p>
+      <div class="neutrals" id="neutrals"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal hidden" id="tip" role="dialog" aria-modal="true" aria-labelledby="tipTitle">
+  <div class="sheet">
+    <h2 id="tipTitle">Tips for exact matching</h2>
+    <ul>
+      <li>Turn off <b>Night Shift</b> and <b>True Tone</b> – they tint the screen.</li>
+      <li>Turn the screen brightness up.</li>
+      <li>Compare in daylight. Shop lighting often makes colors look warmer.</li>
+      <li>Hold the garment next to the screen and adjust the sliders until they match.</li>
+    </ul>
+    <button class="primary" id="closeTip" type="button">Got it</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ---------- Color math ---------- */
+const wrap = h => ((h % 360) + 360) % 360;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+// RYB (painter's wheel) angle -> RGB/HSL hue
+const RYB_STOPS = [[0, 0], [60, 30], [120, 58], [180, 120], [240, 220], [300, 280], [360, 360]];
+function rybToHue(h) {
+  h = wrap(h);
+  for (let i = 1; i < RYB_STOPS.length; i++) {
+    const [a0, b0] = RYB_STOPS[i - 1], [a1, b1] = RYB_STOPS[i];
+    if (h <= a1) return wrap(b0 + (h - a0) / (a1 - a0) * (b1 - b0));
+  }
+  return 0;
+}
+function hslToRgb(h, s, l) {
+  s /= 100; l /= 100;
+  const k = n => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [f(0), f(8), f(4)].map(v => Math.round(v * 255));
+}
+const rgbToHex = rgb => '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+const hexToRgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const toRgb = c => hslToRgb(rybToHue(c.h), c.s, c.l);
+const toHex = c => rgbToHex(toRgb(c));
+
+function lin(v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+function luminance(rgb) { const [r, g, b] = rgb.map(lin); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
+function rgbToLab(rgb) {
+  const [r, g, b] = rgb.map(lin);
+  let x = (r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047;
+  let y = (r * 0.2126 + g * 0.7152 + b * 0.0722);
+  let z = (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883;
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  x = f(x); y = f(y); z = f(z);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+
+/* ---------- Everyday clothing color names ---------- */
+const NAMES = [
+  ['Black', '#141414'], ['Charcoal', '#36393F'], ['Grey', '#8C8C8C'], ['Light Grey', '#CFCFCF'],
+  ['White', '#F8F8F6'], ['Ivory', '#FFFDF0'], ['Cream', '#F3EBD8'], ['Beige', '#D9C7A7'],
+  ['Sand', '#C9B48A'], ['Khaki', '#B9A77C'], ['Camel', '#C19A6B'], ['Tan', '#D2B48C'],
+  ['Taupe', '#8B7D6B'], ['Brown', '#6B4226'], ['Chocolate', '#3F2A1E'], ['Cognac', '#9A4E1C'],
+  ['Rust', '#B7410E'], ['Terracotta', '#C8664A'], ['Burnt Orange', '#CC5500'], ['Orange', '#F28C28'],
+  ['Tangerine', '#FF9933'], ['Peach', '#FFCBA4'], ['Apricot', '#F7B98B'], ['Coral', '#FF7F50'],
+  ['Salmon', '#F08A75'], ['Red', '#D0202E'], ['Tomato Red', '#E8432E'], ['Cherry', '#A3162C'],
+  ['Burgundy', '#800020'], ['Wine', '#722F37'], ['Maroon', '#5C1A1B'], ['Brick', '#9C3B2E'],
+  ['Baby Pink', '#F4C2C2'], ['Blush', '#E8B4B8'], ['Dusty Pink', '#CFA0A2'], ['Pink', '#F29AB8'],
+  ['Hot Pink', '#FF4FA0'], ['Fuchsia', '#D3339A'], ['Raspberry', '#B3245B'], ['Magenta', '#C2185B'],
+  ['Rose', '#C9637A'], ['Mauve', '#B784A7'], ['Plum', '#673147'], ['Aubergine', '#3B1F33'],
+  ['Lavender', '#C8B6E2'], ['Lilac', '#B39DDB'], ['Purple', '#6A2C91'], ['Violet', '#7F3FBF'],
+  ['Indigo', '#3F2C82'], ['Navy', '#1F2A44'], ['Midnight Blue', '#1A1F5C'], ['Royal Blue', '#3558C9'],
+  ['Cobalt', '#0047AB'], ['Blue', '#1F5FBF'], ['Cornflower', '#6495ED'], ['Sky Blue', '#87C3EB'],
+  ['Baby Blue', '#AECBEA'], ['Powder Blue', '#B7D9E2'], ['Denim', '#3B5B7E'], ['Steel Blue', '#4682B4'],
+  ['Dusty Blue', '#7A93AC'], ['Slate', '#5A6B7B'], ['Petrol', '#1D5C63'], ['Teal', '#00807A'],
+  ['Turquoise', '#30C5C0'], ['Aqua', '#86DDD6'], ['Mint', '#A8E6CF'], ['Sage', '#9CAF88'],
+  ['Eucalyptus', '#5F8575'], ['Olive', '#6B6B2A'], ['Army Green', '#4B5320'], ['Khaki Green', '#8A865D'],
+  ['Forest Green', '#22582E'], ['Bottle Green', '#0B4D2C'], ['Emerald', '#1E9A60'], ['Kelly Green', '#3FAE2A'],
+  ['Green', '#2E8B3E'], ['Pistachio', '#A8CB8A'], ['Lime', '#9ACD32'], ['Chartreuse', '#C2D12E'],
+  ['Pastel Yellow', '#FBF3A0'], ['Butter', '#F6E7A1'], ['Lemon', '#FFF04F'], ['Yellow', '#F7D312'],
+  ['Sunflower', '#F5B800'], ['Mustard', '#D6A21E'], ['Ochre', '#C47A1C'], ['Gold', '#C9A53A'],
+  ['Honey', '#E0A63C'], ['Saffron', '#F4A21E']
+].map(([name, hex]) => ({ name, hex, lab: rgbToLab(hexToRgb(hex)) }));
+
+function colorName(rgb) {
+  const lab = rgbToLab(rgb);
+  let best = NAMES[0], bd = Infinity;
+  for (const n of NAMES) {
+    const d = (n.lab[0] - lab[0]) ** 2 + (n.lab[1] - lab[1]) ** 2 + (n.lab[2] - lab[2]) ** 2;
+    if (d < bd) { bd = d; best = n; }
+  }
+  return best.name;
+}
+
+/* ---------- Data ---------- */
+const SEGMENTS = ['Red', 'Red-orange', 'Orange', 'Yellow-orange', 'Yellow', 'Yellow-green',
+  'Green', 'Blue-green', 'Blue', 'Blue-violet', 'Violet', 'Red-violet'];
+
+const HARMONIES = [
+  { id: 'mono', name: 'Monochromatic', mono: true,
+    desc: 'One color in several shades. Calm, elegant and the easiest look to wear – mix light and dark pieces for depth.' },
+  { id: 'analogous', name: 'Analogous', offsets: [0, -30, 30],
+    desc: 'Neighbours on the wheel. Relaxed and harmonious – let one color lead and the others support it.' },
+  { id: 'complementary', name: 'Complementary', offsets: [0, 180],
+    desc: 'Opposites on the wheel. Bold and high contrast – wear one as the main color and the other as a small accent.' },
+  { id: 'split', name: 'Split-complementary', offsets: [0, 150, 210],
+    desc: 'Your color plus the two neighbours of its opposite. Strong contrast that is easier to wear than complementary.' },
+  { id: 'triadic', name: 'Triadic', offsets: [0, 120, 240],
+    desc: 'Three colors evenly spaced. Playful and balanced – keep one dominant and the other two small.' },
+  { id: 'tetradic', name: 'Tetradic', offsets: [0, 60, 180, 240],
+    desc: 'Two complementary pairs forming a rectangle. Rich – works best with one main color and lots of neutrals.' },
+  { id: 'square', name: 'Square', offsets: [0, 90, 180, 270],
+    desc: 'Four colors evenly spaced. Vibrant – choose muted versions or use most of them as small accents.' },
+  { id: 'double', name: 'Double-complementary', offsets: [0, 30, 180, 210],
+    desc: 'Two neighbouring colors and their opposites. Lots of contrast – keep two of them as accents.' }
+];
+
+const WARM_NEUTRALS = [['Cream', '#F2EBDD'], ['Beige', '#D8C3A5'], ['Camel', '#B5835A'], ['Chocolate', '#4E3629']];
+const COOL_NEUTRALS = [['Chalk White', '#F7F7F5'], ['Light Grey', '#C8CACC'], ['Charcoal', '#3A3D42'], ['Navy', '#1F2A44']];
+const DENIM = ['Denim', '#3B5B7E'];
+
+/* ---------- State ---------- */
+const state = { base: null, harmony: 'complementary', overrides: {}, editing: null };
+const harmony = () => HARMONIES.find(h => h.id === state.harmony);
+
+function suggestions() {
+  const b = state.base, H = harmony();
+  let list;
+  if (H.mono) {
+    const up = Math.max(6, (94 - b.l) / 2), dn = Math.max(6, (b.l - 8) / 2);
+    list = [b.l + 2 * up, b.l + up, b.l, b.l - dn, b.l - 2 * dn]
+      .map((l, i) => ({ h: b.h, s: b.s, l: Math.round(clamp(l, 4, 97)), isBase: i === 2 }));
+  } else {
+    list = H.offsets.map((o, i) => ({ h: wrap(b.h + o), s: b.s, l: b.l, isBase: i === 0 }));
+  }
+  list.forEach((c, i) => {
+    const o = state.overrides[i];
+    if (o && !c.isBase) { c.s = o.s; c.l = o.l; c.edited = true; }
+  });
+  return list;
+}
+
+function roles(list) {
+  // 60-30-10 guidance. Returns [{color, pct, label}]
+  const H = harmony();
+  if (H.mono) return [
+    { c: list[2], pct: 60, label: 'Main' }, { c: list[1], pct: 30, label: 'Secondary' }, { c: list[3], pct: 10, label: 'Accent' }];
+  if (list.length === 2) {
+    const n = neutralsFor(state.base)[0];
+    return [{ c: list[0], pct: 60, label: 'Main' }, { hex: n[1], pct: 30, label: n[0] + ' (neutral)' }, { c: list[1], pct: 10, label: 'Accent' }];
+  }
+  if (list.length === 3) return [
+    { c: list[0], pct: 60, label: 'Main' }, { c: list[1], pct: 30, label: 'Secondary' }, { c: list[2], pct: 10, label: 'Accent' }];
+  return [{ c: list[0], pct: 60, label: 'Main' }, { c: list[1], pct: 20, label: 'Secondary' },
+    { c: list[2], pct: 10, label: 'Accent' }, { c: list[3], pct: 10, label: 'Accent' }];
+}
+
+const isWarm = c => { const h = wrap(c.h); return h >= 345 || h < 135; };
+function neutralsFor(c) { return [...(isWarm(c) ? WARM_NEUTRALS : COOL_NEUTRALS), DENIM]; }
+
+/* ---------- Wheel ---------- */
+const svg = document.getElementById('wheel');
+const NS = 'http://www.w3.org/2000/svg';
+const pt = (deg, r) => [r * Math.sin(deg * Math.PI / 180), -r * Math.cos(deg * Math.PI / 180)];
+const R_OUT = 97, R_IN = 52, R_MARK = 75;
+let markerLayer, linkLayer;
+
+function el(name, attrs) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+
+function buildWheel() {
+  SEGMENTS.forEach((label, i) => {
+    const a = i * 30, a0 = a - 15, a1 = a + 15;
+    const [x0, y0] = pt(a0, R_OUT), [x1, y1] = pt(a1, R_OUT), [x2, y2] = pt(a1, R_IN), [x3, y3] = pt(a0, R_IN);
+    const d = `M${x0} ${y0} A${R_OUT} ${R_OUT} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${R_IN} ${R_IN} 0 0 0 ${x3} ${y3}Z`;
+    const p = el('path', { d, class: 'seg', fill: toHex({ h: a, s: 78, l: 50 }), tabindex: 0, role: 'button', 'aria-label': label });
+    p.addEventListener('click', () => pickSegment(i));
+    p.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickSegment(i); } });
+    svg.appendChild(p);
+  });
+  linkLayer = el('g', {});
+  svg.appendChild(linkLayer);
+  svg.appendChild(el('circle', { id: 'center', r: R_IN - 6, fill: '#F0F0F0' }));
+  const t = el('text', { id: 'centerText', class: 'center-text', y: 3 });
+  t.textContent = 'Tap a color';
+  svg.appendChild(t);
+  markerLayer = el('g', {});
+  svg.appendChild(markerLayer);
+}
+
+function paintWheel(list) {
+  const center = document.getElementById('center');
+  document.getElementById('centerText').style.display = state.base ? 'none' : '';
+  center.setAttribute('fill', state.base ? toHex(state.base) : '#F0F0F0');
+  markerLayer.innerHTML = ''; linkLayer.innerHTML = '';
+  if (!state.base) return;
+  const H = harmony();
+  const marks = H.mono ? [list[2]] : list;
+  if (marks.length > 1) {
+    const pts = marks.map(c => c.h).sort((a, b) => a - b).map(h => pt(h, R_MARK).join(',')).join(' ');
+    linkLayer.appendChild(el(marks.length === 2 ? 'polyline' : 'polygon', { points: pts, class: 'links' }));
+  }
+  marks.forEach(c => {
+    const [x, y] = pt(c.h, R_MARK);
+    markerLayer.appendChild(el('circle', { cx: x, cy: y, r: c.isBase ? 9 : 7, fill: toHex(c), class: 'marker' + (c.isBase ? ' base' : '') }));
+  });
+}
+
+/* ---------- UI ---------- */
+const $ = id => document.getElementById(id);
+const hueIn = $('hue'), lightIn = $('light'), satIn = $('sat');
+
+function pickSegment(i) {
+  const prev = state.base;
+  state.base = { h: i * 30, s: prev ? prev.s : 85, l: prev ? prev.l : 50 };
+  state.overrides = {}; state.editing = null;
+  $('controls').classList.remove('hidden');
+  $('hint').classList.add('hidden');
+  build(); paint();
+}
+
+function buildChips() {
+  $('chips').innerHTML = HARMONIES.map(h =>
+    `<button class="chip" type="button" data-id="${h.id}" aria-pressed="${h.id === state.harmony}">${h.name}</button>`).join('');
+}
+
+function build() {
+  const list = suggestions();
+  $('rows').innerHTML = list.map((c, i) => {
+    const editable = !c.isBase;
+    const showVars = editable && !harmony().mono;
+    return `
+    <div class="row" data-i="${i}">
+      <button class="sw main" type="button" data-act="${editable ? 'edit' : ''}" data-i="${i}" aria-label="Color ${i + 1}"></button>
+      <div class="meta"><div class="name"></div><div class="sub"></div></div>
+      ${showVars ? `<div class="vars">
+        <button class="sw var" type="button" data-act="var" data-d="1" data-i="${i}" aria-label="Lighter"></button>
+        <button class="sw var" type="button" data-act="var" data-d="-1" data-i="${i}" aria-label="Darker"></button>
+      </div>` : ''}
+      ${editable ? `<button class="adjust" type="button" data-act="edit" data-i="${i}" aria-expanded="${state.editing === i}">Adjust</button>` : ''}
+    </div>
+    ${editable && state.editing === i ? `
+    <div class="editor">
+      <div class="slider"><label>Light ↔ Dark <b data-v="l"></b></label>
+        <input type="range" min="4" max="97" step="1" data-k="l" data-i="${i}" aria-label="Lightness"></div>
+      <div class="slider"><label>Muted ↔ Vivid <b data-v="s"></b></label>
+        <input type="range" min="0" max="100" step="1" data-k="s" data-i="${i}" aria-label="Saturation"></div>
+      <button class="reset" type="button" data-act="reset" data-i="${i}">Reset to suggestion</button>
+    </div>` : ''}`;
+  }).join('');
+  [...$('chips').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.id === state.harmony));
+}
+
+const lighter = c => ({ ...c, l: clamp(c.l + 14, 4, 97) });
+const darker = c => ({ ...c, l: clamp(c.l - 14, 4, 97) });
+
+function sliderBg(input, stops) {
+  input.style.background = `linear-gradient(to right, ${stops.join(', ')})`;
+}
+
+function paint() {
+  const b = state.base;
+  if (!b) { paintWheel([]); return; }
+  const list = suggestions();
+  paintWheel(list);
+
+  const rgb = toRgb(b);
+  $('current').innerHTML = `<div class="name">${colorName(rgb)}</div><div class="hex">${rgbToHex(rgb)} · ${SEGMENTS[Math.round(wrap(b.h) / 30) % 12]} family</div>`;
+
+  // Main sliders
+  hueIn.value = Math.round(wrap(b.h)); lightIn.value = 102 - b.l; satIn.value = b.s;
+  $('hueVal').textContent = Math.round(wrap(b.h)) + '°';
+  $('lightVal').textContent = Math.round(b.l) + '%';
+  $('satVal').textContent = Math.round(b.s) + '%';
+  const hueStops = [];
+  for (let h = 0; h <= 360; h += 30) hueStops.push(toHex({ h, s: Math.max(b.s, 25), l: clamp(b.l, 25, 75) }));
+  sliderBg(hueIn, hueStops);
+  sliderBg(lightIn, [toHex({ ...b, l: 94 }), toHex({ ...b, l: 51 }), toHex({ ...b, l: 8 })]);
+  sliderBg(satIn, [toHex({ ...b, s: 0 }), toHex({ ...b, s: 100 })]);
+
+  // Description + proportion bar
+  const H = harmony();
+  $('desc').textContent = H.desc;
+  const r = roles(list);
+  $('bar').innerHTML = r.map(x => `<div style="flex:${x.pct};background:${x.hex || toHex(x.c)}"></div>`).join('');
+  $('legend').innerHTML = r.map(x => `<span style="--c:${x.hex || toHex(x.c)}">${x.label} ${x.pct}%</span>`).join('');
+
+  // Rows
+  list.forEach((c, i) => {
+    const row = document.querySelector(`.row[data-i="${i}"]`);
+    if (!row) return;
+    const crgb = toRgb(c), hex = rgbToHex(crgb);
+    row.querySelector('.sw.main').style.background = hex;
+    const tag = c.isBase ? '<span class="tag">Your color</span>' : c.edited ? '<span class="tag">Adjusted</span>' : '';
+    row.querySelector('.name').innerHTML = colorName(crgb) + tag;
+    row.querySelector('.sub').textContent = hex;
+    const vars = row.querySelectorAll('.sw.var');
+    if (vars.length) { vars[0].style.background = toHex(lighter(c)); vars[1].style.background = toHex(darker(c)); }
+    const ed = row.nextElementSibling;
+    if (ed && ed.classList.contains('editor')) {
+      const li = ed.querySelector('[data-k=l]'), si = ed.querySelector('[data-k=s]');
+      li.value = 101 - c.l; si.value = c.s;
+      ed.querySelector('[data-v=l]').textContent = Math.round(c.l) + '%';
+      ed.querySelector('[data-v=s]').textContent = Math.round(c.s) + '%';
+      sliderBg(li, [toHex({ ...c, l: 97 }), toHex({ ...c, l: 50 }), toHex({ ...c, l: 4 })]);
+      sliderBg(si, [toHex({ ...c, s: 0 }), toHex({ ...c, s: 100 })]);
+    }
+  });
+
+  // Neutrals
+  $('neutralNote').textContent = isWarm(b)
+    ? 'Your color is warm, so warm neutrals suit it best. Denim works with almost everything.'
+    : 'Your color is cool, so cool neutrals suit it best. Denim works with almost everything.';
+  $('neutrals').innerHTML = neutralsFor(b).map(([n, hex]) =>
+    `<div class="neutral"><div style="background:${hex}"></div>${n}<small>${hex}</small></div>`).join('');
+}
+
+/* Main slider input: changing the base color resets individual adjustments */
+function onBaseInput() {
+  state.base = { h: +hueIn.value, l: 102 - +lightIn.value, s: +satIn.value };
+  state.overrides = {};
+  paint();
+}
+[hueIn, lightIn, satIn].forEach(i => i.addEventListener('input', onBaseInput));
+
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip');
+  if (!b) return;
+  state.harmony = b.dataset.id; state.overrides = {}; state.editing = null;
+  build(); paint();
+  b.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+});
+
+$('rows').addEventListener('click', e => {
+  const t = e.target.closest('[data-act]');
+  if (!t || !t.dataset.act) return;
+  const i = +t.dataset.i, act = t.dataset.act;
+  if (act === 'edit') { state.editing = state.editing === i ? null : i; build(); paint(); }
+  else if (act === 'reset') { delete state.overrides[i]; paint(); }
+  else if (act === 'var') {
+    const c = suggestions()[i];
+    const v = +t.dataset.d > 0 ? lighter(c) : darker(c);
+    state.overrides[i] = { s: c.s, l: v.l };
+    paint();
+  }
+});
+
+$('rows').addEventListener('input', e => {
+  const t = e.target;
+  if (!t.dataset.k) return;
+  const i = +t.dataset.i, c = suggestions()[i];
+  const o = state.overrides[i] || { s: c.s, l: c.l };
+  if (t.dataset.k === 'l') o.l = 101 - +t.value; else o.s = +t.value;
+  state.overrides[i] = o;
+  paint();
+});
+
+/* Tip */
+const TIP_KEY = 'colorwheel-tip-seen';
+function showTip() { $('tip').classList.remove('hidden'); $('closeTip').focus(); }
+function hideTip() { $('tip').classList.add('hidden'); try { localStorage.setItem(TIP_KEY, '1'); } catch (e) {} }
+$('showTip').addEventListener('click', showTip);
+$('closeTip').addEventListener('click', hideTip);
+$('tip').addEventListener('click', e => { if (e.target.id === 'tip') hideTip(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+
+buildWheel();
+buildChips();
+paint();
+try { if (!localStorage.getItem(TIP_KEY)) showTip(); } catch (e) {}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
