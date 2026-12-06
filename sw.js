@@ -1,5 +1,5 @@
 // Offline support: cache the app shell, serve from cache, refresh in the background.
-const CACHE = 'colorwheel-v1';
+const CACHE = 'colorwheel-v2';
 const ASSETS = [
   './',
   './index.html',
