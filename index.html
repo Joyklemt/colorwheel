@@ -24,6 +24,8 @@
     --accent: #3B3646;
     --radius: 24px;
     --shadow: 0 1px 2px rgba(59, 54, 70, .04), 0 10px 30px rgba(59, 54, 70, .07);
+    --fg: var(--text);
+    --fg-muted: var(--muted);
     --font: ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
   * { box-sizing: border-box; }
@@ -31,7 +33,7 @@
   body {
     margin: 0;
     min-height: 100vh;
-    color: var(--text);
+    color: var(--fg);
     font: 16px/1.5 var(--font);
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -43,11 +45,11 @@
   }
   /* soft film grain */
   body::before {
-    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .35;
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1; opacity: .35;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.23 0 0 0 0 0.21 0 0 0 0 0.27 0 0 0 .12 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
   .app {
-    position: relative; z-index: 1;
+    position: relative; z-index: 2;
     max-width: 500px;
     margin: 0 auto;
     padding: calc(env(safe-area-inset-top) + 22px) 20px calc(env(safe-area-inset-bottom) + 48px);
@@ -55,7 +57,7 @@
 
   header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 6px; }
   h1 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -0.02em; text-transform: lowercase; }
-  .tagline { font-size: 14px; color: var(--muted); margin-top: 1px; }
+  .tagline { font-size: 14px; color: var(--fg-muted); margin-top: 1px; }
   .info-btn {
     border: 0; background: rgba(255, 255, 255, .55); color: var(--muted);
     font: 500 13px var(--font); padding: 8px 14px; border-radius: 999px; cursor: pointer;
@@ -78,13 +80,14 @@
 
   .current { text-align: center; margin: 18px 0 4px; min-height: 50px; }
   .current .name { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; text-transform: lowercase; }
-  .current .hex { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
-  .hint { text-align: center; color: var(--muted); font-size: 15px; margin-top: 16px; }
+  .current .hex { font-size: 13px; color: var(--fg-muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .hint { text-align: center; color: var(--fg-muted); font-size: 15px; margin-top: 16px; }
 
   #controls { animation: rise .5s ease both; }
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
   .card {
+    color: var(--text);
     background: var(--card);
     border-radius: var(--radius);
     padding: 18px 18px;
@@ -117,7 +120,7 @@
   }
   input[type=range]:focus-visible { box-shadow: 0 0 0 3px var(--soft); }
 
-  .section-title { font-size: 14px; font-weight: 600; color: var(--muted); text-transform: lowercase; margin: 30px 0 10px 4px; }
+  .section-title { font-size: 14px; font-weight: 600; color: var(--fg-muted); text-transform: lowercase; margin: 30px 0 10px 4px; }
   .section-title span { display: none; }
 
   /* Harmony chips */
@@ -135,6 +138,19 @@
     transition: background .25s, color .25s;
   }
   .chip[aria-pressed=true] { background: var(--accent); color: #fff; }
+
+  /* Page tinted with the chosen color */
+  .tint {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-color: var(--page, var(--bg)); opacity: 0;
+    transition: opacity .6s ease, background-color .5s ease;
+  }
+  body.tinted .tint { opacity: 1; }
+  body.tinted { --fg-muted: rgba(30, 26, 38, .62); }
+  body.on-dark { --fg: #fff; --fg-muted: rgba(255, 255, 255, .78); }
+  body.on-dark .chip[aria-pressed=true], body.on-dark .info-btn { background: #fff; color: var(--text); }
+  body.tinted #center { stroke: rgba(255, 255, 255, .95); stroke-width: 3; }
+  body.tinted .wheel-wrap svg { filter: drop-shadow(0 14px 28px rgba(0, 0, 0, .18)); }
 
   .desc { font-size: 15px; margin: 0 0 14px; color: var(--text); }
   .bar { display: flex; height: 38px; border-radius: 14px; overflow: hidden; gap: 3px; }
@@ -184,7 +200,7 @@
     animation: fade .3s ease both;
   }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-  .modal .sheet { background: var(--card); border-radius: 28px; padding: 24px 22px 18px; max-width: 470px; width: 100%; box-shadow: 0 20px 60px rgba(59, 54, 70, .2); animation: rise .4s ease both; }
+  .modal .sheet { color: var(--text); background: var(--card); border-radius: 28px; padding: 24px 22px 18px; max-width: 470px; width: 100%; box-shadow: 0 20px 60px rgba(59, 54, 70, .2); animation: rise .4s ease both; }
   .modal h2 { margin: 0 0 10px; font-size: 20px; font-weight: 650; text-transform: lowercase; }
   .modal ul { margin: 0 0 18px; padding-left: 20px; font-size: 15px; }
   .modal li { margin-bottom: 6px; }
@@ -197,6 +213,7 @@
 </style>
 </head>
 <body>
+<div class="tint" aria-hidden="true"></div>
 <div class="app">
   <header>
     <div><h1>Colorwheel</h1><div class="tagline">find colors that feel right together</div></div>
@@ -508,8 +525,22 @@ function sliderBg(input, stops) {
   input.style.background = `linear-gradient(to right, ${stops.join(', ')})`;
 }
 
+function paintPage(b) {
+  const body = document.body;
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (!b) { body.classList.remove('tinted', 'on-dark'); meta.content = '#E7E6E4'; return; }
+  const rgb = toRgb(b), hex = rgbToHex(rgb), L = luminance(rgb);
+  // pick whichever text color contrasts better
+  const cWhite = 1.05 / (L + 0.05), cDark = (L + 0.05) / (luminance(hexToRgb('#3B3646')) + 0.05);
+  body.style.setProperty('--page', hex);
+  body.classList.add('tinted');
+  body.classList.toggle('on-dark', cWhite > cDark);
+  meta.content = hex;
+}
+
 function paint() {
   const b = state.base;
+  paintPage(b);
   if (!b) { paintWheel([]); return; }
   const list = suggestions();
   paintWheel(list);
