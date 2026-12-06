@@ -67,7 +67,10 @@
   /* Wheel */
   .wheel-wrap { position: relative; width: min(82vw, 340px); margin: 18px auto 0; }
   .wheel-wrap svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 14px 28px rgba(59, 54, 70, .12)); }
-  .seg { cursor: pointer; stroke: var(--bg); stroke-width: 1.6; transition: opacity .3s; }
+  .seg { cursor: grab; touch-action: none; stroke: var(--bg); stroke-width: 1.6; transition: opacity .3s; }
+  svg.dragging .seg { cursor: grabbing; }
+  .marker { transform-box: fill-box; transform-origin: center; transition: transform .15s; }
+  svg.dragging .marker.base { transform: scale(1.3); }
   .seg:active { opacity: .75; }
   .seg:focus { outline: none; }
   .seg:focus-visible { stroke: var(--text); stroke-width: 2; }
@@ -247,7 +250,7 @@
   </div>
 
   <div class="current" id="current" aria-live="polite"></div>
-  <p class="hint" id="hint">tap a color on the wheel to start</p>
+  <p class="hint" id="hint">tap a color, or drag around the wheel</p>
 
   <div id="controls" class="hidden">
     <div class="card">
@@ -475,8 +478,7 @@ function buildWheel() {
     const a = i * 30, a0 = a - 15, a1 = a + 15;
     const [x0, y0] = pt(a0, R_OUT), [x1, y1] = pt(a1, R_OUT), [x2, y2] = pt(a1, R_IN), [x3, y3] = pt(a0, R_IN);
     const d = `M${x0} ${y0} A${R_OUT} ${R_OUT} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${R_IN} ${R_IN} 0 0 0 ${x3} ${y3}Z`;
-    const p = el('path', { d, class: 'seg', fill: toHex({ h: a, s: 62, l: 60 }), tabindex: 0, role: 'button', 'aria-label': label });
-    p.addEventListener('click', () => pickSegment(i));
+    const p = el('path', { d, class: 'seg', fill: toHex({ h: a, s: 62, l: 60 }), tabindex: 0, role: 'button', 'aria-label': label, 'data-i': i });
     p.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickSegment(i); } });
     svg.appendChild(p);
   });
@@ -508,6 +510,43 @@ function paintWheel(list) {
     markerLayer.appendChild(el('circle', { cx: x, cy: y, r: c.isBase ? 9 : 7, fill: toHex(c), class: 'marker' + (c.isBase ? ' base' : '') }));
   });
 }
+
+/* Drag around the wheel: tap snaps to a segment, drag picks any hue */
+const SNAP = 3; // degrees: drag gently locks onto pure segment colors
+let drag = null;
+function angleAt(e) {
+  const m = svg.getScreenCTM().inverse();
+  const x = m.a * e.clientX + m.c * e.clientY + m.e, y = m.b * e.clientX + m.d * e.clientY + m.f;
+  return wrap(Math.atan2(x, -y) * 180 / Math.PI);
+}
+function setHue(h) {
+  const near = Math.round(h / 30) * 30;
+  if (Math.abs(h - near) <= SNAP) h = wrap(near);
+  if (!state.base) pickSegment(Math.round(h / 30) % 12);
+  state.base.h = Math.round(h);
+  state.overrides = {}; state.outfitPick = {};
+  paint();
+}
+svg.addEventListener('pointerdown', e => {
+  const seg = e.target.closest('.seg');
+  if (!seg) return;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, i: +seg.dataset.i };
+  try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+});
+svg.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+  drag.moved = true;
+  svg.classList.add('dragging');
+  setHue(angleAt(e));
+});
+svg.addEventListener('pointerup', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  svg.classList.remove('dragging');
+  if (!d.moved) pickSegment(d.i);
+});
+svg.addEventListener('pointercancel', () => { drag = null; svg.classList.remove('dragging'); });
 
 /* ---------- UI ---------- */
 const $ = id => document.getElementById(id);
