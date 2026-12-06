@@ -209,6 +209,28 @@
     background: var(--accent); color: #fff; cursor: pointer;
   }
 
+
+  /* Outfit preview */
+  .outfit-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .outfit-types { display: inline-flex; background: var(--bg); border-radius: 999px; padding: 3px; }
+  .outfit-types button {
+    border: 0; background: transparent; color: var(--muted); border-radius: 999px;
+    padding: 7px 14px; font: 500 13px var(--font); cursor: pointer; transition: background .25s, color .25s;
+  }
+  .outfit-types button[aria-pressed=true] { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(59, 54, 70, .12); }
+  .outfit-reset { border: 0; background: none; color: var(--muted); font: 500 13px var(--font); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  #outfit { display: block; width: 100%; max-width: 300px; height: auto; margin: 10px auto 4px; overflow: visible; }
+  .garment { cursor: pointer; outline: none; transition: opacity .2s; }
+  .garment:active { opacity: .8; }
+  .garment:focus-visible path { stroke: var(--text); stroke-width: 2.2; }
+  .outfit-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 13px; margin-top: 6px; }
+  .outfit-legend span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .outfit-legend span::before {
+    content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--c); margin-right: 7px; vertical-align: -1px; box-shadow: inset 0 0 0 1px rgba(59, 54, 70, .15);
+  }
+  .outfit-hint { font-size: 12px; color: var(--muted); margin: 12px 0 0; text-align: center; }
+
   @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -245,6 +267,20 @@
 
     <div class="section-title">Color scheme</div>
     <div class="chips" id="chips" role="toolbar" aria-label="Color schemes"></div>
+
+    <div class="card outfit-card">
+      <div class="outfit-head">
+        <div class="outfit-types" id="outfitTypes" role="group" aria-label="Outfit style">
+          <button type="button" data-type="casual" aria-pressed="true">casual</button>
+          <button type="button" data-type="smart" aria-pressed="false">smart</button>
+          <button type="button" data-type="dress" aria-pressed="false">dress</button>
+        </div>
+        <button class="outfit-reset" id="outfitReset" type="button">reset</button>
+      </div>
+      <svg id="outfit" viewBox="40 0 200 345" role="group" aria-label="Outfit preview"></svg>
+      <div class="outfit-legend" id="outfitLegend"></div>
+      <p class="outfit-hint">tap a piece to try another color from the scheme</p>
+    </div>
 
     <div class="card alt">
       <p class="desc" id="desc"></p>
@@ -383,7 +419,7 @@ const COOL_NEUTRALS = [['Chalk White', '#F7F7F5'], ['Light Grey', '#C8CACC'], ['
 const DENIM = ['Denim', '#3B5B7E'];
 
 /* ---------- State ---------- */
-const state = { base: null, harmony: 'complementary', overrides: {}, editing: null };
+const state = { base: null, harmony: 'complementary', overrides: {}, editing: null, outfitType: 'casual', outfitPick: {} };
 const harmony = () => HARMONIES.find(h => h.id === state.harmony);
 
 function suggestions() {
@@ -480,7 +516,7 @@ const hueIn = $('hue'), lightIn = $('light'), satIn = $('sat');
 function pickSegment(i) {
   const prev = state.base;
   state.base = { h: i * 30, s: prev ? prev.s : 85, l: prev ? prev.l : 50 };
-  state.overrides = {}; state.editing = null;
+  state.overrides = {}; state.outfitPick = {}; state.editing = null;
   $('controls').classList.remove('hidden');
   $('hint').classList.add('hidden');
   build(); paint();
@@ -544,6 +580,7 @@ function paint() {
   if (!b) { paintWheel([]); return; }
   const list = suggestions();
   paintWheel(list);
+  paintOutfit(list);
 
   const rgb = toRgb(b);
   $('current').innerHTML = `<div class="name">${colorName(rgb)}</div><div class="hex">${rgbToHex(rgb)} · ${SEGMENTS[Math.round(wrap(b.h) / 30) % 12]} family</div>`;
@@ -599,7 +636,7 @@ function paint() {
 /* Main slider input: changing the base color resets individual adjustments */
 function onBaseInput() {
   state.base = { h: +hueIn.value, l: 102 - +lightIn.value, s: +satIn.value };
-  state.overrides = {};
+  state.overrides = {}; state.outfitPick = {};
   paint();
 }
 [hueIn, lightIn, satIn].forEach(i => i.addEventListener('input', onBaseInput));
@@ -607,7 +644,7 @@ function onBaseInput() {
 $('chips').addEventListener('click', e => {
   const b = e.target.closest('.chip');
   if (!b) return;
-  state.harmony = b.dataset.id; state.overrides = {}; state.editing = null;
+  state.harmony = b.dataset.id; state.overrides = {}; state.outfitPick = {}; state.editing = null;
   build(); paint();
   b.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
 });
@@ -635,6 +672,151 @@ $('rows').addEventListener('input', e => {
   state.overrides[i] = o;
   paint();
 });
+
+/* ---------- Outfit preview ---------- */
+const OUTFITS = {
+  casual: [
+    { id: 'bottom', label: 'trousers', role: 'second' },
+    { id: 'top', label: 't-shirt', role: 'main' },
+    { id: 'shoes', label: 'sneakers', role: 'nLight' },
+    { id: 'bag', label: 'bag', role: 'accent' }
+  ],
+  smart: [
+    { id: 'bottom', label: 'trousers', role: 'second' },
+    { id: 'jacket', label: 'jacket', role: 'main' },
+    { id: 'shirt', label: 'shirt', role: 'nLight' },
+    { id: 'shoes', label: 'shoes', role: 'nDark' },
+    { id: 'bag', label: 'bag', role: 'accent' }
+  ],
+  dress: [
+    { id: 'dress', label: 'dress', role: 'main' },
+    { id: 'belt', label: 'belt', role: 'accent' },
+    { id: 'shoes', label: 'shoes', role: 'second' },
+    { id: 'bag', label: 'bag', role: 'nDark' }
+  ]
+};
+
+function shade(hex, amt) {
+  // amt < 0 darkens towards black, > 0 lightens towards white
+  return rgbToHex(hexToRgb(hex).map(v => Math.round(amt < 0 ? v * (1 + amt) : v + (255 - v) * amt)));
+}
+const P = (d, fill, extra = '') =>
+  `<path d="${d}" fill="${fill}" stroke="${shade(fill, -0.28)}" stroke-width="1.4" stroke-linejoin="round" ${extra}/>`;
+const L = (d, color, w = 1.2, op = 1) =>
+  `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
+
+const shoeShape = Y =>
+  `M82 ${Y} L112 ${Y} L114 ${Y + 20} Q114 ${Y + 26} 108 ${Y + 26} L66 ${Y + 26} Q58 ${Y + 26} 60 ${Y + 19} Q63 ${Y + 10} 82 ${Y + 8} Z`;
+
+const DRAW = {
+  top: c => P('M84 24 L104 18 Q120 32 136 18 L156 24 L184 46 L170 70 L156 62 L156 128 L84 128 L84 62 L70 70 L56 46 Z', c) +
+    L('M104 18 Q120 32 136 18', shade(c, -0.28), 1.6) +
+    L('M70 70 L84 62 M170 70 L156 62', shade(c, -0.18), 1, .7),
+  bottom: (c, y) => P(`M86 ${y} L154 ${y} L158 ${y + 174} L126 ${y + 174} L120 ${y + 44} L114 ${y + 174} L82 ${y + 174} Z`, c) +
+    L(`M86 ${y + 9} L154 ${y + 9}`, shade(c, -0.2), 1.2) +
+    L(`M120 ${y + 9} L120 ${y + 40}`, shade(c, -0.2), 1, .8),
+  shoes: (c, Y, sneaker) => {
+    const one = P(shoeShape(Y), c) +
+      (sneaker
+        ? `<path d="M60 ${Y + 20} L114 ${Y + 20} L114 ${Y + 22} Q114 ${Y + 26} 108 ${Y + 26} L66 ${Y + 26} Q59 ${Y + 26} 60 ${Y + 20} Z" fill="${shade(c, luminance(hexToRgb(c)) > .6 ? -0.12 : 0.75)}"/>`
+        : L(`M62 ${Y + 23} L114 ${Y + 23}`, shade(c, -0.35), 1.4));
+    return one + `<g transform="translate(240 0) scale(-1 1)">${one}</g>`;
+  },
+  bag: (c, y = 150) =>
+    `<path d="M196 ${y} Q208 ${y - 24} 220 ${y}" fill="none" stroke="${shade(c, -0.15)}" stroke-width="4" stroke-linecap="round"/>` +
+    P(`M188 ${y} L228 ${y} L232 ${y + 46} Q232 ${y + 50} 228 ${y + 50} L188 ${y + 50} Q184 ${y + 50} 184 ${y + 46} Z`, c) +
+    L(`M186 ${y + 12} L230 ${y + 12}`, shade(c, -0.2), 1, .7),
+  jacket: c => P('M82 22 L104 14 L120 66 L136 14 L158 22 L180 38 L190 150 L172 152 L162 76 L162 156 L78 156 L78 76 L68 152 L50 150 L60 38 Z', c) +
+    L('M104 14 L113 84 L120 66 M136 14 L127 84 L120 66', shade(c, -0.3), 1.3) +
+    L('M120 84 L120 156', shade(c, -0.3), 1.2) +
+    `<circle cx="120" cy="104" r="2.3" fill="${shade(c, -0.4)}"/><circle cx="120" cy="126" r="2.3" fill="${shade(c, -0.4)}"/>` +
+    L('M78 76 L82 60 M162 76 L158 60', shade(c, -0.2), 1, .6),
+  shirt: c => P('M105 14 L135 14 L120 66 Z', c) +
+    L('M105 14 L112 27 L120 19 L128 27 L135 14', shade(c, -0.3), 1.2),
+  dress: c => P('M102 20 L108 20 Q120 44 132 20 L138 20 L143 88 L178 250 Q120 262 62 250 L97 88 Z', c) +
+    L('M112 98 L100 250 M128 98 L140 250', shade(c, -0.22), 1, .6),
+  belt: c => P('M96 82 L144 82 L145 93 L95 93 Z', c) +
+    `<rect x="115" y="81" width="10" height="13" rx="2" fill="none" stroke="${shade(c, -0.4)}" stroke-width="1.6"/>`
+};
+
+function slotDraw(type, slot, c) {
+  if (type === 'casual') return { top: () => DRAW.top(c), bottom: () => DRAW.bottom(c, 124), shoes: () => DRAW.shoes(c, 298, true), bag: () => DRAW.bag(c) }[slot]();
+  if (type === 'smart') return { bottom: () => DRAW.bottom(c, 140), jacket: () => DRAW.jacket(c), shirt: () => DRAW.shirt(c), shoes: () => DRAW.shoes(c, 312), bag: () => DRAW.bag(c, 170) }[slot]();
+  return { dress: () => DRAW.dress(c), belt: () => DRAW.belt(c), shoes: () => DRAW.shoes(c, 276), bag: () => DRAW.bag(c, 160) }[slot]();
+}
+
+const hexOfRole = x => x.hex || toHex(x.c);
+function outfitPalette(list) {
+  const r = roles(list), n = neutralsFor(state.base);
+  return { main: hexOfRole(r[0]), second: hexOfRole(r[1]), accent: hexOfRole(r[2]), nLight: n[0][1], nDark: n[3][1] };
+}
+function outfitOptions(list) {
+  const seen = new Set(), out = [];
+  [...list.map(toHex), ...neutralsFor(state.base).map(n => n[1])].forEach(h => { if (!seen.has(h)) { seen.add(h); out.push(h); } });
+  return out;
+}
+function nameOfHex(hex) {
+  const n = [...WARM_NEUTRALS, ...COOL_NEUTRALS, DENIM].find(x => x[1] === hex);
+  return n ? n[0] : colorName(hexToRgb(hex));
+}
+// Default colors per slot, avoiding two pieces in the same color
+function outfitDefaults(type, pal) {
+  const n = neutralsFor(state.base);
+  const fallback = [pal.nDark, pal.nLight, DENIM[1], n[1][1], n[2][1]];
+  const used = new Set(), out = {};
+  OUTFITS[type].forEach(s => {
+    let c = pal[s.role];
+    if (used.has(c)) c = fallback.find(f => !used.has(f)) || c;
+    used.add(c); out[s.id] = c;
+  });
+  return out;
+}
+function outfitColor(slot, pal, opts) {
+  const pick = state.outfitPick[slot.id];
+  return pick != null && opts[pick] ? opts[pick] : outfitDefaults(state.outfitType, pal)[slot.id];
+}
+const ROLE_ORDER = ['main', 'second', 'accent', 'nLight', 'nDark'];
+
+function paintOutfit(list) {
+  const type = state.outfitType, slots = OUTFITS[type];
+  const pal = outfitPalette(list), opts = outfitOptions(list);
+  const shoeY = type === 'casual' ? 298 : type === 'smart' ? 312 : 276;
+  let svgOut = `<ellipse cx="120" cy="${shoeY + 30}" rx="78" ry="5" fill="rgba(59,54,70,.10)"/>`;
+  slots.forEach(s => {
+    const c = outfitColor(s, pal, opts);
+    svgOut += `<g class="garment" data-slot="${s.id}" role="button" tabindex="0" aria-label="${s.label}: ${nameOfHex(c)}. Tap to change color">${slotDraw(type, s.id, c)}</g>`;
+  });
+  const legend = [...slots].sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
+    .map(s => { const c = outfitColor(s, pal, opts); return `<span style="--c:${c}">${s.label} · ${nameOfHex(c).toLowerCase()}</span>`; }).join('');
+  $('outfit').innerHTML = svgOut;
+  $('outfitLegend').innerHTML = legend;
+  [...$('outfitTypes').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.type === type));
+}
+
+function cycleGarment(id) {
+  const list = suggestions(), opts = outfitOptions(list), pal = outfitPalette(list);
+  const slot = OUTFITS[state.outfitType].find(s => s.id === id);
+  const cur = outfitColor(slot, pal, opts);
+  const i = opts.indexOf(cur);
+  state.outfitPick[id] = (i + 1) % opts.length;
+  paint();
+}
+
+$('outfit').addEventListener('click', e => {
+  const g = e.target.closest('.garment');
+  if (g) cycleGarment(g.dataset.slot);
+});
+$('outfit').addEventListener('keydown', e => {
+  const g = e.target.closest('.garment');
+  if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); cycleGarment(g.dataset.slot); }
+});
+$('outfitTypes').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  state.outfitType = b.dataset.type; state.outfitPick = {};
+  paint();
+});
+$('outfitReset').addEventListener('click', () => { state.outfitPick = {}; paint(); });
 
 /* Tip */
 const TIP_KEY = 'colorwheel-tip-seen';
